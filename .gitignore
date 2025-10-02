@@ -4,3 +4,4 @@ short_data/
 w_pcp/
 cellularDoor/
 __pycache__/
+*.npy
