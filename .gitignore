@@ -5,3 +5,4 @@ w_pcp/
 cellularDoor/
 __pycache__/
 *.npy
+*.zip

@@ -2033,390 +2033,390 @@ class DataVisualizationGUI(QMainWindow):
             
         return view_direction
         
-    def compute_voronoi_tessellation(self):
-        """Compute Voronoi tessellation for all timesteps with caching.
-        Modes:
-          - 3D Cells (bounded): returns list of (vertices, faces) per cell
-          - 2D Sheet (best-fit): returns list of Nx3 polygon vertices per cell
-        """
-        if not self.x_lst or len(self.x_lst) == 0:
-            return
+    # def compute_voronoi_tessellation(self):
+    #     """Compute Voronoi tessellation for all timesteps with caching.
+    #     Modes:
+    #       - 3D Cells (bounded): returns list of (vertices, faces) per cell
+    #       - 2D Sheet (best-fit): returns list of Nx3 polygon vertices per cell
+    #     """
+    #     if not self.x_lst or len(self.x_lst) == 0:
+    #         return
             
-        # Create a hash of the data and settings for caching
-        mode = getattr(self, 'voronoi_mode', '3D Cells (bounded)')
-        data_str = f"{len(self.x_lst)}_{mode}_{self.voronoi_distance_cap}"
-        for i, x in enumerate(self.x_lst[:min(5, len(self.x_lst))]):  # Sample first 5 timesteps for hash
-            if x is not None:
-                data_str += f"_{x.shape[0]}_{np.sum(x):.6f}"
-        cache_key = hashlib.md5(data_str.encode()).hexdigest()
+    #     # Create a hash of the data and settings for caching
+    #     mode = getattr(self, 'voronoi_mode', '3D Cells (bounded)')
+    #     data_str = f"{len(self.x_lst)}_{mode}_{self.voronoi_distance_cap}"
+    #     for i, x in enumerate(self.x_lst[:min(5, len(self.x_lst))]):  # Sample first 5 timesteps for hash
+    #         if x is not None:
+    #             data_str += f"_{x.shape[0]}_{np.sum(x):.6f}"
+    #     cache_key = hashlib.md5(data_str.encode()).hexdigest()
         
-        # Check if cached file exists
-        cache_dir = os.path.join(self.data_folder if self.data_folder else ".", "data")
-        cache_filename = os.path.join(cache_dir, f"voronoi_cache_{cache_key}.pkl")
+    #     # Check if cached file exists
+    #     cache_dir = os.path.join(self.data_folder if self.data_folder else ".", "data")
+    #     cache_filename = os.path.join(cache_dir, f"voronoi_cache_{cache_key}.pkl")
         
-        if os.path.exists(cache_filename):
-            print("Loading Voronoi data from cache...")
-            try:
-                with open(cache_filename, 'rb') as f:
-                    self.voronoi_cache = pickle.load(f)
-                # Normalize cache to (vertices, faces) tuples if needed (3D mode only)
-                if mode.startswith('3D'):
-                    self._normalize_voronoi_cache()
-                print(f"Loaded Voronoi cache from {cache_filename}")
-                return
-            except Exception as e:
-                print(f"Error loading cache: {e}, recomputing...")
+    #     if os.path.exists(cache_filename):
+    #         print("Loading Voronoi data from cache...")
+    #         try:
+    #             with open(cache_filename, 'rb') as f:
+    #                 self.voronoi_cache = pickle.load(f)
+    #             # Normalize cache to (vertices, faces) tuples if needed (3D mode only)
+    #             if mode.startswith('3D'):
+    #                 self._normalize_voronoi_cache()
+    #             print(f"Loaded Voronoi cache from {cache_filename}")
+    #             return
+    #         except Exception as e:
+    #             print(f"Error loading cache: {e}, recomputing...")
         
-        print(f"Computing {mode} Voronoi tessellation (this may take a moment)...")
-        self.voronoi_cache = {}
+    #     print(f"Computing {mode} Voronoi tessellation (this may take a moment)...")
+    #     self.voronoi_cache = {}
         
-        for timestep, x in enumerate(self.x_lst):
-            if x is None or len(x) == 0:
-                continue
+    #     for timestep, x in enumerate(self.x_lst):
+    #         if x is None or len(x) == 0:
+    #             continue
                 
-            try:
-                if mode.startswith('3D'):
-                    # Compute 3D Voronoi tessellation
-                    voronoi_cells = self.compute_bounded_voronoi_cells(x, self.voronoi_distance_cap)
-                    self.voronoi_cache[timestep] = voronoi_cells
-                else:
-                    # Compute 2D sheet Voronoi on best-fit plane
-                    polys = self.compute_sheet_voronoi_polygons(x)
-                    self.voronoi_cache[timestep] = polys
+    #         try:
+    #             if mode.startswith('3D'):
+    #                 # Compute 3D Voronoi tessellation
+    #                 voronoi_cells = self.compute_bounded_voronoi_cells(x, self.voronoi_distance_cap)
+    #                 self.voronoi_cache[timestep] = voronoi_cells
+    #             else:
+    #                 # Compute 2D sheet Voronoi on best-fit plane
+    #                 polys = self.compute_sheet_voronoi_polygons(x)
+    #                 self.voronoi_cache[timestep] = polys
                 
-                # Progress feedback
-                if timestep % 10 == 0:
-                    print(f"Processed timestep {timestep}/{len(self.x_lst)}")
+    #             # Progress feedback
+    #             if timestep % 10 == 0:
+    #                 print(f"Processed timestep {timestep}/{len(self.x_lst)}")
                     
-            except Exception as e:
-                print(f"Error computing Voronoi for timestep {timestep}: {e}")
-                self.voronoi_cache[timestep] = None
+    #         except Exception as e:
+    #             print(f"Error computing Voronoi for timestep {timestep}: {e}")
+    #             self.voronoi_cache[timestep] = None
         
-        # Save cache
-        try:
-            os.makedirs(os.path.dirname(cache_filename), exist_ok=True)
-            with open(cache_filename, 'wb') as f:
-                pickle.dump(self.voronoi_cache, f)
-            print(f"Saved Voronoi cache to {cache_filename}")
-        except Exception as e:
-            print(f"Error saving cache: {e}")
+    #     # Save cache
+    #     try:
+    #         os.makedirs(os.path.dirname(cache_filename), exist_ok=True)
+    #         with open(cache_filename, 'wb') as f:
+    #             pickle.dump(self.voronoi_cache, f)
+    #         print(f"Saved Voronoi cache to {cache_filename}")
+    #     except Exception as e:
+    #         print(f"Error saving cache: {e}")
 
-    def compute_sheet_voronoi_polygons(self, points):
-        """Compute 2D Voronoi polygons for a nearly planar sheet of 3D points.
-        Steps:
-          1) Fit best-fit plane via PCA (SVD) and project points to 2D.
-          2) Compute 2D Voronoi diagram.
-          3) Reconstruct finite regions and clip to bounding rectangle of points.
-          4) Map polygons back to 3D on the plane.
-        Returns a list of polygons (each as Nx3 array)."""
-        if len(points) < 2:
-            return None
+    # def compute_sheet_voronoi_polygons(self, points):
+    #     """Compute 2D Voronoi polygons for a nearly planar sheet of 3D points.
+    #     Steps:
+    #       1) Fit best-fit plane via PCA (SVD) and project points to 2D.
+    #       2) Compute 2D Voronoi diagram.
+    #       3) Reconstruct finite regions and clip to bounding rectangle of points.
+    #       4) Map polygons back to 3D on the plane.
+    #     Returns a list of polygons (each as Nx3 array)."""
+    #     if len(points) < 2:
+    #         return None
 
-        pts = np.asarray(points, dtype=np.float32)
-        # Fit plane using SVD
-        origin, axes = self._best_fit_plane(pts)
-        u, v, n = axes[0], axes[1], axes[2]
+    #     pts = np.asarray(points, dtype=np.float32)
+    #     # Fit plane using SVD
+    #     origin, axes = self._best_fit_plane(pts)
+    #     u, v, n = axes[0], axes[1], axes[2]
 
-        # Project to 2D (u,v)
-        pts2d = np.column_stack((np.dot(pts - origin, u), np.dot(pts - origin, v)))
+    #     # Project to 2D (u,v)
+    #     pts2d = np.column_stack((np.dot(pts - origin, u), np.dot(pts - origin, v)))
 
-        # Compute bounding rectangle for clipping (expand slightly)
-        minxy = pts2d.min(axis=0)
-        maxxy = pts2d.max(axis=0)
-        pad = 0.05 * (maxxy - minxy + 1e-6)
-        bbox = np.array([minxy - pad, maxxy + pad])
+    #     # Compute bounding rectangle for clipping (expand slightly)
+    #     minxy = pts2d.min(axis=0)
+    #     maxxy = pts2d.max(axis=0)
+    #     pad = 0.05 * (maxxy - minxy + 1e-6)
+    #     bbox = np.array([minxy - pad, maxxy + pad])
 
-        # 2D Voronoi
-        try:
-            vor = Voronoi(pts2d)
-        except Exception as e:
-            print(f"[Voronoi-2D] Voronoi failed: {e}")
-            return None
+    #     # 2D Voronoi
+    #     try:
+    #         vor = Voronoi(pts2d)
+    #     except Exception as e:
+    #         print(f"[Voronoi-2D] Voronoi failed: {e}")
+    #         return None
 
-        # Reconstruct finite polygons per point
-        regions, vertices = self._voronoi_finite_polygons_2d(vor)
-        # Clip and map back to 3D
-        polys3d = []
-        for i, region in enumerate(regions[:len(pts2d)]):
-            try:
-                poly2d = vertices[region]
-                # Clip to bounding rectangle
-                poly2d = self._clip_polygon_to_bbox(poly2d, bbox)
-                if poly2d is None or len(poly2d) < 3:
-                    polys3d.append(None)
-                    continue
-                # Map back to 3D: origin + x*u + y*v
-                poly3d = origin + np.outer(poly2d[:, 0], u) + np.outer(poly2d[:, 1], v)
-                polys3d.append(poly3d.astype(np.float32))
-            except Exception:
-                polys3d.append(None)
-        return polys3d
+    #     # Reconstruct finite polygons per point
+    #     regions, vertices = self._voronoi_finite_polygons_2d(vor)
+    #     # Clip and map back to 3D
+    #     polys3d = []
+    #     for i, region in enumerate(regions[:len(pts2d)]):
+    #         try:
+    #             poly2d = vertices[region]
+    #             # Clip to bounding rectangle
+    #             poly2d = self._clip_polygon_to_bbox(poly2d, bbox)
+    #             if poly2d is None or len(poly2d) < 3:
+    #                 polys3d.append(None)
+    #                 continue
+    #             # Map back to 3D: origin + x*u + y*v
+    #             poly3d = origin + np.outer(poly2d[:, 0], u) + np.outer(poly2d[:, 1], v)
+    #             polys3d.append(poly3d.astype(np.float32))
+    #         except Exception:
+    #             polys3d.append(None)
+    #     return polys3d
 
-    def _best_fit_plane(self, pts):
-        """Return plane origin and orthonormal axes (u,v,n) for best-fit plane using SVD."""
-        centroid = pts.mean(axis=0)
-        A = pts - centroid
-        try:
-            U, S, Vt = np.linalg.svd(A, full_matrices=False)
-            n = Vt[-1]
-        except Exception:
-            n = np.array([0, 0, 1], dtype=np.float32)
-        # Create arbitrary orthonormal basis u,v in plane
-        # Pick vector least aligned with n
-        ref = np.array([1, 0, 0], dtype=np.float32)
-        if abs(np.dot(ref, n)) > 0.9:
-            ref = np.array([0, 1, 0], dtype=np.float32)
-        u = ref - np.dot(ref, n) * n
-        norm_u = np.linalg.norm(u)
-        u = u / (norm_u if norm_u > 0 else 1)
-        v = np.cross(n, u)
-        return centroid, np.stack([u, v, n], axis=0)
+    # def _best_fit_plane(self, pts):
+    #     """Return plane origin and orthonormal axes (u,v,n) for best-fit plane using SVD."""
+    #     centroid = pts.mean(axis=0)
+    #     A = pts - centroid
+    #     try:
+    #         U, S, Vt = np.linalg.svd(A, full_matrices=False)
+    #         n = Vt[-1]
+    #     except Exception:
+    #         n = np.array([0, 0, 1], dtype=np.float32)
+    #     # Create arbitrary orthonormal basis u,v in plane
+    #     # Pick vector least aligned with n
+    #     ref = np.array([1, 0, 0], dtype=np.float32)
+    #     if abs(np.dot(ref, n)) > 0.9:
+    #         ref = np.array([0, 1, 0], dtype=np.float32)
+    #     u = ref - np.dot(ref, n) * n
+    #     norm_u = np.linalg.norm(u)
+    #     u = u / (norm_u if norm_u > 0 else 1)
+    #     v = np.cross(n, u)
+    #     return centroid, np.stack([u, v, n], axis=0)
 
-    def _voronoi_finite_polygons_2d(self, vor, radius=None):
-        """Reconstruct finite Voronoi regions for 2D input.
-        Adapted from SciPy cookbook to close infinite regions.
-        Returns (regions, vertices)."""
-        if vor.points.shape[1] != 2:
-            raise ValueError("Requires 2D input")
+    # def _voronoi_finite_polygons_2d(self, vor, radius=None):
+    #     """Reconstruct finite Voronoi regions for 2D input.
+    #     Adapted from SciPy cookbook to close infinite regions.
+    #     Returns (regions, vertices)."""
+    #     if vor.points.shape[1] != 2:
+    #         raise ValueError("Requires 2D input")
 
-        new_regions = []
-        new_vertices = vor.vertices.tolist()
-        center = vor.points.mean(axis=0)
-        if radius is None:
-            radius = vor.points.ptp().max() * 2
+    #     new_regions = []
+    #     new_vertices = vor.vertices.tolist()
+    #     center = vor.points.mean(axis=0)
+    #     if radius is None:
+    #         radius = vor.points.ptp().max() * 2
 
-        # Construct a map containing all ridges for a given point
-        all_ridges = {}
-        for (p1, p2), (v1, v2) in zip(vor.ridge_points, vor.ridge_vertices):
-            all_ridges.setdefault(p1, []).append((p2, v1, v2))
-            all_ridges.setdefault(p2, []).append((p1, v1, v2))
+    #     # Construct a map containing all ridges for a given point
+    #     all_ridges = {}
+    #     for (p1, p2), (v1, v2) in zip(vor.ridge_points, vor.ridge_vertices):
+    #         all_ridges.setdefault(p1, []).append((p2, v1, v2))
+    #         all_ridges.setdefault(p2, []).append((p1, v1, v2))
 
-        # Reconstruct infinite regions
-        for p1, region_idx in enumerate(vor.point_region[:len(vor.points)]):
-            vertices = vor.regions[region_idx]
-            if -1 not in vertices:
-                new_regions.append(vertices)
-                continue
+    #     # Reconstruct infinite regions
+    #     for p1, region_idx in enumerate(vor.point_region[:len(vor.points)]):
+    #         vertices = vor.regions[region_idx]
+    #         if -1 not in vertices:
+    #             new_regions.append(vertices)
+    #             continue
 
-            ridges = all_ridges[p1]
-            new_region = [v for v in vertices if v != -1]
+    #         ridges = all_ridges[p1]
+    #         new_region = [v for v in vertices if v != -1]
 
-            for p2, v1, v2 in ridges:
-                if v2 < 0:
-                    v1, v2 = v2, v1
-                if v1 >= 0 and v2 >= 0:
-                    # Both finite
-                    continue
+    #         for p2, v1, v2 in ridges:
+    #             if v2 < 0:
+    #                 v1, v2 = v2, v1
+    #             if v1 >= 0 and v2 >= 0:
+    #                 # Both finite
+    #                 continue
 
-                # Compute the missing endpoint
-                t = vor.points[p2] - vor.points[p1]
-                t /= np.linalg.norm(t)
-                n = np.array([-t[1], t[0]])
-                midpoint = vor.points[[p1, p2]].mean(axis=0)
-                direction = np.sign(np.dot(midpoint - center, n)) * n
-                far_point = vor.vertices[v2] + direction * radius
-                new_vertices.append(far_point.tolist())
-                new_region.append(len(new_vertices) - 1)
+    #             # Compute the missing endpoint
+    #             t = vor.points[p2] - vor.points[p1]
+    #             t /= np.linalg.norm(t)
+    #             n = np.array([-t[1], t[0]])
+    #             midpoint = vor.points[[p1, p2]].mean(axis=0)
+    #             direction = np.sign(np.dot(midpoint - center, n)) * n
+    #             far_point = vor.vertices[v2] + direction * radius
+    #             new_vertices.append(far_point.tolist())
+    #             new_region.append(len(new_vertices) - 1)
 
-            # Order region vertices counterclockwise
-            vs = np.asarray([new_vertices[v] for v in new_region])
-            c = vs.mean(axis=0)
-            angles = np.arctan2(vs[:,1] - c[1], vs[:,0] - c[0])
-            new_region = [v for _, v in sorted(zip(angles, new_region))]
-            new_regions.append(new_region)
+    #         # Order region vertices counterclockwise
+    #         vs = np.asarray([new_vertices[v] for v in new_region])
+    #         c = vs.mean(axis=0)
+    #         angles = np.arctan2(vs[:,1] - c[1], vs[:,0] - c[0])
+    #         new_region = [v for _, v in sorted(zip(angles, new_region))]
+    #         new_regions.append(new_region)
 
-        return new_regions, np.asarray(new_vertices)
+    #     return new_regions, np.asarray(new_vertices)
 
-    def _clip_polygon_to_bbox(self, poly, bbox):
-        """Clip a 2D polygon to an axis-aligned bounding box using Sutherland–Hodgman."""
-        def clip(poly, edge):
-            res = []
-            for i in range(len(poly)):
-                a = poly[i-1]
-                b = poly[i]
-                if edge == 0:  # left
-                    ina = a[0] >= bbox[0,0]
-                    inb = b[0] >= bbox[0,0]
-                    inter = np.array([bbox[0,0], a[1] + (b[1]-a[1])*(bbox[0,0]-a[0])/((b[0]-a[0])+1e-8)])
-                elif edge == 1:  # right
-                    ina = a[0] <= bbox[1,0]
-                    inb = b[0] <= bbox[1,0]
-                    inter = np.array([bbox[1,0], a[1] + (b[1]-a[1])*(bbox[1,0]-a[0])/((b[0]-a[0])+1e-8)])
-                elif edge == 2:  # bottom
-                    ina = a[1] >= bbox[0,1]
-                    inb = b[1] >= bbox[0,1]
-                    inter = np.array([a[0] + (b[0]-a[0])*(bbox[0,1]-a[1])/((b[1]-a[1])+1e-8), bbox[0,1]])
-                else:  # top
-                    ina = a[1] <= bbox[1,1]
-                    inb = b[1] <= bbox[1,1]
-                    inter = np.array([a[0] + (b[0]-a[0])*(bbox[1,1]-a[1])/((b[1]-a[1])+1e-8), bbox[1,1]])
-                if inb:
-                    if ina:
-                        res.append(b)
-                    else:
-                        res.append(inter)
-                        res.append(b)
-                elif ina:
-                    res.append(inter)
-            return np.asarray(res)
+    # def _clip_polygon_to_bbox(self, poly, bbox):
+    #     """Clip a 2D polygon to an axis-aligned bounding box using Sutherland–Hodgman."""
+    #     def clip(poly, edge):
+    #         res = []
+    #         for i in range(len(poly)):
+    #             a = poly[i-1]
+    #             b = poly[i]
+    #             if edge == 0:  # left
+    #                 ina = a[0] >= bbox[0,0]
+    #                 inb = b[0] >= bbox[0,0]
+    #                 inter = np.array([bbox[0,0], a[1] + (b[1]-a[1])*(bbox[0,0]-a[0])/((b[0]-a[0])+1e-8)])
+    #             elif edge == 1:  # right
+    #                 ina = a[0] <= bbox[1,0]
+    #                 inb = b[0] <= bbox[1,0]
+    #                 inter = np.array([bbox[1,0], a[1] + (b[1]-a[1])*(bbox[1,0]-a[0])/((b[0]-a[0])+1e-8)])
+    #             elif edge == 2:  # bottom
+    #                 ina = a[1] >= bbox[0,1]
+    #                 inb = b[1] >= bbox[0,1]
+    #                 inter = np.array([a[0] + (b[0]-a[0])*(bbox[0,1]-a[1])/((b[1]-a[1])+1e-8), bbox[0,1]])
+    #             else:  # top
+    #                 ina = a[1] <= bbox[1,1]
+    #                 inb = b[1] <= bbox[1,1]
+    #                 inter = np.array([a[0] + (b[0]-a[0])*(bbox[1,1]-a[1])/((b[1]-a[1])+1e-8), bbox[1,1]])
+    #             if inb:
+    #                 if ina:
+    #                     res.append(b)
+    #                 else:
+    #                     res.append(inter)
+    #                     res.append(b)
+    #             elif ina:
+    #                 res.append(inter)
+    #         return np.asarray(res)
 
-        out = np.asarray(poly)
-        for e in range(4):
-            out = clip(out, e)
-            if out.size == 0:
-                return None
-        return out
+    #     out = np.asarray(poly)
+    #     for e in range(4):
+    #         out = clip(out, e)
+    #         if out.size == 0:
+    #             return None
+    #     return out
 
-    def _normalize_voronoi_cache(self):
-        """Ensure voronoi_cache entries are (vertices, faces) tuples with correct dtypes."""
-        if not isinstance(self.voronoi_cache, dict):
-            return
-        changed = False
-        for t, cells in list(self.voronoi_cache.items()):
-            if cells is None:
-                continue
-            new_cells = []
-            for idx, item in enumerate(cells):
-                try:
-                    # Already a proper (vertices, faces) tuple
-                    if isinstance(item, tuple) and len(item) == 2:
-                        verts, faces = item
-                        if verts is None or faces is None:
-                            new_cells.append((None, None))
-                            continue
-                        # Coerce types
-                        verts = np.asarray(verts, dtype=np.float32)
-                        faces = np.asarray(faces, dtype=np.int32)
-                        new_cells.append((verts, faces))
-                        continue
-                    # If it's array-like vertices only, compute faces
-                    verts = np.asarray(item)
-                    if verts.ndim == 2 and verts.shape[1] == 3 and len(verts) >= 4 and np.isfinite(verts).all():
-                        try:
-                            hull = ConvexHull(verts)
-                            faces = hull.simplices.astype(np.int32)
-                            new_cells.append((verts.astype(np.float32), faces))
-                        except Exception:
-                            # Fallback: keep as non-renderable
-                            new_cells.append((None, None))
-                        changed = True
-                    else:
-                        new_cells.append((None, None))
-                        changed = True
-                except Exception:
-                    new_cells.append((None, None))
-                    changed = True
-            self.voronoi_cache[t] = new_cells
-        if changed:
-            print("[Voronoi] Normalized cached voronoi data to (vertices, faces) tuples")
+    # def _normalize_voronoi_cache(self):
+    #     """Ensure voronoi_cache entries are (vertices, faces) tuples with correct dtypes."""
+    #     if not isinstance(self.voronoi_cache, dict):
+    #         return
+    #     changed = False
+    #     for t, cells in list(self.voronoi_cache.items()):
+    #         if cells is None:
+    #             continue
+    #         new_cells = []
+    #         for idx, item in enumerate(cells):
+    #             try:
+    #                 # Already a proper (vertices, faces) tuple
+    #                 if isinstance(item, tuple) and len(item) == 2:
+    #                     verts, faces = item
+    #                     if verts is None or faces is None:
+    #                         new_cells.append((None, None))
+    #                         continue
+    #                     # Coerce types
+    #                     verts = np.asarray(verts, dtype=np.float32)
+    #                     faces = np.asarray(faces, dtype=np.int32)
+    #                     new_cells.append((verts, faces))
+    #                     continue
+    #                 # If it's array-like vertices only, compute faces
+    #                 verts = np.asarray(item)
+    #                 if verts.ndim == 2 and verts.shape[1] == 3 and len(verts) >= 4 and np.isfinite(verts).all():
+    #                     try:
+    #                         hull = ConvexHull(verts)
+    #                         faces = hull.simplices.astype(np.int32)
+    #                         new_cells.append((verts.astype(np.float32), faces))
+    #                     except Exception:
+    #                         # Fallback: keep as non-renderable
+    #                         new_cells.append((None, None))
+    #                     changed = True
+    #                 else:
+    #                     new_cells.append((None, None))
+    #                     changed = True
+    #             except Exception:
+    #                 new_cells.append((None, None))
+    #                 changed = True
+    #         self.voronoi_cache[t] = new_cells
+    #     if changed:
+    #         print("[Voronoi] Normalized cached voronoi data to (vertices, faces) tuples")
     
-    def compute_bounded_voronoi_cells(self, points, distance_cap):
-        """Compute bounded Voronoi cells for a set of 3D points"""
-        if len(points) < 4:  # Need at least 4 points for 3D Voronoi
-            return None
+    # def compute_bounded_voronoi_cells(self, points, distance_cap):
+    #     """Compute bounded Voronoi cells for a set of 3D points"""
+    #     if len(points) < 4:  # Need at least 4 points for 3D Voronoi
+    #         return None
             
-        try:
-            # Add boundary points to ensure finite Voronoi cells
-            bounds = np.array([points.min(axis=0) - distance_cap*2, 
-                              points.max(axis=0) + distance_cap*2])
+    #     try:
+    #         # Add boundary points to ensure finite Voronoi cells
+    #         bounds = np.array([points.min(axis=0) - distance_cap*2, 
+    #                           points.max(axis=0) + distance_cap*2])
             
-            # Create a bounding box of points
-            boundary_points = []
-            for x in [bounds[0,0], bounds[1,0]]:
-                for y in [bounds[0,1], bounds[1,1]]:
-                    for z in [bounds[0,2], bounds[1,2]]:
-                        boundary_points.append([x, y, z])
+    #         # Create a bounding box of points
+    #         boundary_points = []
+    #         for x in [bounds[0,0], bounds[1,0]]:
+    #             for y in [bounds[0,1], bounds[1,1]]:
+    #                 for z in [bounds[0,2], bounds[1,2]]:
+    #                     boundary_points.append([x, y, z])
             
-            extended_points = np.vstack([points, boundary_points])
+    #         extended_points = np.vstack([points, boundary_points])
             
-            # Compute Voronoi diagram
-            vor = Voronoi(extended_points)
+    #         # Compute Voronoi diagram
+    #         vor = Voronoi(extended_points)
             
-            # Extract bounded cells for original points only
-            cell_data = []
-            for i in range(len(points)):
-                region_idx = vor.point_region[i]
-                vertex_indices = vor.regions[region_idx]
+    #         # Extract bounded cells for original points only
+    #         cell_data = []
+    #         for i in range(len(points)):
+    #             region_idx = vor.point_region[i]
+    #             vertex_indices = vor.regions[region_idx]
                 
-                if -1 in vertex_indices or len(vertex_indices) == 0:
-                    # Unbounded region, create sphere approximation
-                    vertices = self.create_sphere_vertices(points[i], distance_cap/2)
-                    hull = ConvexHull(vertices)
-                    cell_data.append((vertices.astype(np.float32), hull.simplices.astype(np.int32)))
-                else:
-                    # Get vertices and clip to distance cap
-                    vertices = vor.vertices[vertex_indices]
-                    center = points[i]
+    #             if -1 in vertex_indices or len(vertex_indices) == 0:
+    #                 # Unbounded region, create sphere approximation
+    #                 vertices = self.create_sphere_vertices(points[i], distance_cap/2)
+    #                 hull = ConvexHull(vertices)
+    #                 cell_data.append((vertices.astype(np.float32), hull.simplices.astype(np.int32)))
+    #             else:
+    #                 # Get vertices and clip to distance cap
+    #                 vertices = vor.vertices[vertex_indices]
+    #                 center = points[i]
                     
-                    # Clip vertices to distance cap
-                    distances = np.linalg.norm(vertices - center, axis=1)
-                    close_vertices = vertices[distances <= distance_cap]
+    #                 # Clip vertices to distance cap
+    #                 distances = np.linalg.norm(vertices - center, axis=1)
+    #                 close_vertices = vertices[distances <= distance_cap]
                     
-                    if len(close_vertices) < 4:
-                        # Not enough vertices, use sphere approximation
-                        vertices = self.create_sphere_vertices(center, distance_cap/2)
-                        hull = ConvexHull(vertices)
-                        cell_data.append((vertices.astype(np.float32), hull.simplices.astype(np.int32)))
-                    else:
-                        # Create convex hull of clipped vertices
-                        try:
-                            hull = ConvexHull(close_vertices)
-                            cell_vertices = close_vertices.astype(np.float32)
-                            faces = hull.simplices.astype(np.int32)  # Use int32 consistently
-                            cell_data.append((cell_vertices, faces))
-                        except:
-                            # Fallback to sphere
-                            vertices = self.create_sphere_vertices(center, distance_cap/2)
-                            hull = ConvexHull(vertices)
-                            cell_data.append((vertices.astype(np.float32), hull.simplices.astype(np.int32)))
+    #                 if len(close_vertices) < 4:
+    #                     # Not enough vertices, use sphere approximation
+    #                     vertices = self.create_sphere_vertices(center, distance_cap/2)
+    #                     hull = ConvexHull(vertices)
+    #                     cell_data.append((vertices.astype(np.float32), hull.simplices.astype(np.int32)))
+    #                 else:
+    #                     # Create convex hull of clipped vertices
+    #                     try:
+    #                         hull = ConvexHull(close_vertices)
+    #                         cell_vertices = close_vertices.astype(np.float32)
+    #                         faces = hull.simplices.astype(np.int32)  # Use int32 consistently
+    #                         cell_data.append((cell_vertices, faces))
+    #                     except:
+    #                         # Fallback to sphere
+    #                         vertices = self.create_sphere_vertices(center, distance_cap/2)
+    #                         hull = ConvexHull(vertices)
+    #                         cell_data.append((vertices.astype(np.float32), hull.simplices.astype(np.int32)))
             
-            return cell_data
+    #         return cell_data
             
-        except Exception as e:
-            print(f"Error in Voronoi computation: {e}")
-            return None
+    #     except Exception as e:
+    #         print(f"Error in Voronoi computation: {e}")
+    #         return None
     
-    def create_sphere_vertices(self, center, radius, n_points=12):
-        """Create vertices for a sphere approximation with validation"""
-        try:
-            # Use fewer points for better performance and stability
-            phi = np.linspace(0, np.pi, max(4, n_points//3))  # At least 4 points
-            theta = np.linspace(0, 2*np.pi, max(6, n_points//2))  # At least 6 points
+    # def create_sphere_vertices(self, center, radius, n_points=12):
+    #     """Create vertices for a sphere approximation with validation"""
+    #     try:
+    #         # Use fewer points for better performance and stability
+    #         phi = np.linspace(0, np.pi, max(4, n_points//3))  # At least 4 points
+    #         theta = np.linspace(0, 2*np.pi, max(6, n_points//2))  # At least 6 points
             
-            vertices = []
-            for p in phi:
-                for t in theta:
-                    x = center[0] + radius * np.sin(p) * np.cos(t)
-                    y = center[1] + radius * np.sin(p) * np.sin(t)
-                    z = center[2] + radius * np.cos(p)
-                    vertices.append([x, y, z])
+    #         vertices = []
+    #         for p in phi:
+    #             for t in theta:
+    #                 x = center[0] + radius * np.sin(p) * np.cos(t)
+    #                 y = center[1] + radius * np.sin(p) * np.sin(t)
+    #                 z = center[2] + radius * np.cos(p)
+    #                 vertices.append([x, y, z])
             
-            vertices = np.array(vertices, dtype=np.float32)
+    #         vertices = np.array(vertices, dtype=np.float32)
             
-            # Validate vertices
-            if not np.isfinite(vertices).all():
-                # Fallback to simple octahedron
-                vertices = np.array([
-                    [center[0] + radius, center[1], center[2]],
-                    [center[0] - radius, center[1], center[2]],
-                    [center[0], center[1] + radius, center[2]],
-                    [center[0], center[1] - radius, center[2]],
-                    [center[0], center[1], center[2] + radius],
-                    [center[0], center[1], center[2] - radius]
-                ], dtype=np.float32)
+    #         # Validate vertices
+    #         if not np.isfinite(vertices).all():
+    #             # Fallback to simple octahedron
+    #             vertices = np.array([
+    #                 [center[0] + radius, center[1], center[2]],
+    #                 [center[0] - radius, center[1], center[2]],
+    #                 [center[0], center[1] + radius, center[2]],
+    #                 [center[0], center[1] - radius, center[2]],
+    #                 [center[0], center[1], center[2] + radius],
+    #                 [center[0], center[1], center[2] - radius]
+    #             ], dtype=np.float32)
             
-            return vertices
+    #         return vertices
             
-        except Exception as e:
-            print(f"Error creating sphere vertices: {e}")
-            # Ultimate fallback to simple tetrahedron
-            offset = radius * 0.5
-            return np.array([
-                [center[0] + offset, center[1], center[2]],
-                [center[0] - offset, center[1], center[2]],
-                [center[0], center[1] + offset, center[2]],
-                [center[0], center[1], center[2] + offset]
-            ], dtype=np.float32)
+    #     except Exception as e:
+    #         print(f"Error creating sphere vertices: {e}")
+    #         # Ultimate fallback to simple tetrahedron
+    #         offset = radius * 0.5
+    #         return np.array([
+    #             [center[0] + offset, center[1], center[2]],
+    #             [center[0] - offset, center[1], center[2]],
+    #             [center[0], center[1] + offset, center[2]],
+    #             [center[0], center[1], center[2] + offset]
+    #         ], dtype=np.float32)
         
     def update_data_info(self):
         """Update the data info display"""

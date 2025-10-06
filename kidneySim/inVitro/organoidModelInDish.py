@@ -85,26 +85,57 @@ class Simulation:
 
     def find_true_neighbours(self, d, dx):
         with torch.no_grad():
-            z_masks = []
+            # Pre-allocate the result tensor
+            total_cells = dx.shape[0]
+            neighbor_count = dx.shape[1]
+            result_tensor = torch.empty((total_cells, neighbor_count), 
+                                      dtype=torch.bool, device=self.device)
+            
             i0 = 0
-            batch_size = 250
-            i1 = batch_size
-            while True:
-                if i0 >= dx.shape[0]:
-                    break
+            # Start with a reasonable batch size, but allow dynamic adjustment
+            batch_size = min(128, max(8, total_cells // 10))  # Adaptive initial size
+            min_batch_size = 32  # Absolute minimum
+            
+            while i0 < total_cells:
+                i1 = min(i0 + batch_size, total_cells)
+                current_batch_size = i1 - i0
+                
+                try:
+                    n_dis = torch.sum((dx[i0:i1, :, None, :] / 2 - dx[i0:i1, None, :, :]) ** 2, dim=3)
+                    n_dis += 1000 * torch.eye(n_dis.shape[1], device=self.device, dtype=self.dtype)[None, :, :]
 
-                n_dis = torch.sum((dx[i0:i1, :, None, :] / 2 - dx[i0:i1, None, :, :]) ** 2, dim=3)
-                n_dis += 1000 * torch.eye(n_dis.shape[1], device=self.device, dtype=self.dtype)[None, :, :]
-
-                z_mask = torch.sum(n_dis < (d[i0:i1, :, None] ** 2 / 4), dim=2) <= self.seethru
-                z_masks.append(z_mask)
-
-                if i1 > dx.shape[0]:
-                    break
-                i0 = i1
-                i1 += batch_size
-        z_mask = torch.cat(z_masks, dim=0)
-        return z_mask
+                    # Directly write to pre-allocated tensor
+                    result_tensor[i0:i1] = torch.sum(n_dis < (d[i0:i1, :, None] ** 2 / 4), dim=2) <= self.seethru
+                    
+                    # Success - move to next batch
+                    i0 = i1
+                    
+                    # Optionally try to increase batch size for efficiency (conservative growth)
+                    if batch_size < 128 and current_batch_size == batch_size:
+                        batch_size = min(128, int(batch_size * 1.2))
+                        
+                except RuntimeError as e:
+                    if "out of memory" in str(e).lower() or "cuda out of memory" in str(e).lower():
+                        # Clear GPU cache if using CUDA
+                        if self.device == 'cuda':
+                            torch.cuda.empty_cache()
+                        
+                        # Reduce batch size
+                        batch_size = max(min_batch_size, batch_size // 2)
+                        
+                        # If we're already at minimum batch size, this is a critical error
+                        if current_batch_size <= min_batch_size:
+                            raise RuntimeError(f"Out of memory even with minimum batch size of {min_batch_size}. "
+                                             f"Consider reducing the number of neighbors (k) or moving to CPU.") from e
+                        
+                        # Don't increment i0, retry with smaller batch
+                        print(f"Memory warning: Reducing batch size to {batch_size} due to OOM at batch starting from cell {i0}")
+                        continue
+                    else:
+                        # Re-raise non-memory errors
+                        raise e
+                
+        return result_tensor
     
     @staticmethod
     def gauss_grad(d, dx, interaction_mask):

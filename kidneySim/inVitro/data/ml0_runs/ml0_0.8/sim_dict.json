@@ -1,0 +1,65 @@
+{
+  "device": "cuda",
+  "dtype": "torch.float32",
+  "random_seed": 2,
+  "yield_every": 50,
+  "yield_steps": 1000,
+  "output_folder": "dish_runs/ml0_0.8",
+  "notes": "ml0_0.8",
+  "init_k": 100,
+  "dt": 0.2,
+  "max_cells": 15000,
+  "NPC_eta": 0.05,
+  "stroma_eta": 0.2,
+  "lambdas": [
+    [
+      0.8,
+      0,
+      0,
+      0
+    ],
+    [
+      0.8,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      1.0,
+      0,
+      0
+    ],
+    [
+      0,
+      0.8,
+      0.17,
+      0.03
+    ]
+  ],
+  "pre_lambdas": [
+    0.8,
+    0.8,
+    1,
+    1
+  ],
+  "abs_s2s3": true,
+  "vesicle_alpha": 0.5,
+  "tube_alpha": 0.33,
+  "prolif_delay": 0,
+  "polar_prolif_rate": 3e-05,
+  "warmup_dur": 3000,
+  "pre_polar_dur": 10000,
+  "crit_ves_size": 100,
+  "min_ves_time": 1000,
+  "gamma": 0.0,
+  "polar_initialization": true,
+  "seethru": 1,
+  "bound_str": 10.0,
+  "dish_height": 15,
+  "tube_wall_str": 0.8,
+  "new_tube_wall": false,
+  "avg_q": false,
+  "schausers_wall_mask": true,
+  "wall_mask_clusters": true
+}
