@@ -19,7 +19,7 @@ import json
 # 2:    Interstitial cells                  (IC)
 # 3:    Intermediate renal epithelial cells (iREC)
 # 4:    Renal epithelial cells              (REC)
-# 5:    Pit Ureteric epithelial cells       (pUEC)
+# 5:    Pit Ureteric epithelial cells       (pUEC)      #REMOVE
 # 6:    Primed Mesenchyme cells             (prMPC)
 # 7:    Formerly primed iREC cells          (pri_iREC)
 # 8:    Formerly primed REC cells           (pri_REC)
@@ -48,26 +48,17 @@ class Simulation:
         self.alphas         = torch.tensor([0, self.UEC_alpha, 0, self.vesicle_alpha, self.vesicle_alpha], device=self.device, dtype=self.dtype) # -- || --
         self.betas          = torch.tensor(sim_dict['betas'], device=self.device, dtype=self.dtype)             # Beta values for cells (Rate of division)
         self.max_cells      = sim_dict['max_cells']         # Maximum number of cells in the simulation. Simulation will break at this point.
-        self.prolif_delay   = sim_dict['prolif_delay']      # Delay before cells start proliferating
-        self.seethru        = sim_dict['seethru']           # Number of cells a cell can "see through" (A seethru of 1 allows cells to interact w. an additional layer of voronoi neighbors)
-        self.seethru_stop   = sim_dict['seethru_stop']      # Timestep when seethru is  is dialed to 0 (cells no longer have filopodia)
         self.abs_s2s3       = sim_dict['abs_s2s3']          # Boolean which decides if the S2 and S3 terms in the potential should be absolute values
         self.UEC_update_strength = sim_dict['UEC_update_strength']  # Strength of the UEC update (Almost alway 0, but kept as a variable for future use)
 
+        #TODO: TUBES ONLY REPULSE OVER SHORT DISTANCES. NOTHING ELSE
         # Attraction parameters
         self.UEC_REC_str    = sim_dict['UEC_REC_str']                       # Strength of the UEC-REC/iREC interaction. Overwrites the polar interaction for a non-polar one.           
-        self.l3iREC_MPC_min_atr  = sim_dict['l3iREC_MPC_min_atr']           # Boolean which decides if iREC and MPC cells with no polarity should interact less with l3 activated REC/iREC cells              
-        self.pUEC_REC_str    = sim_dict['pUEC_REC_str']                     # Strength of the pUEC-REC/iREC interaction. Overwrites the polar interaction for a non-polar one. Stronger than UEC_REC_str
-        self.l3_pUEC_REC_str= torch.tensor(sim_dict['l3_pUEC_REC_str'], device=self.device, dtype=self.dtype)   # l0 governing pUEC-REC/iREC interaction    
         self.tube_wall_str = sim_dict['tube_wall_str']                      # Used to set interaction between tube walls to be non-polar (otherwise all tube walls fuse)
         self.l3_l1_adhesion_str = sim_dict['l3_l1_adhesion_str']            # Strength of the l3-l1 adhesion between iREC/REC cells in order to prevent too much mixing
         self.MPC_distance       = sim_dict['MPC_distance']                  # Distance at which MPC cells start to interact with other cells
-        
-        #THESE ARE NOT USED IN THE CURRENT VERSION OF THE MODEL
-        #BUT ARE KEPT FOR NOW IN CASE THEY ARE NEEDEDIN THE FUTURE
-        self.MPC_iREC_l0    = torch.tensor(sim_dict['MPC_iREC_l0'], device=self.device, dtype=self.dtype)       # l0 governing MPC-REC/iREC interaction
-        self.UEC_l0    = torch.tensor(sim_dict['UEC_l0'], device=self.device, dtype=self.dtype)                 # l0 governing MPC-UEC interaction
-        
+    
+        #TODO: THIS NEEDS TO BE CHANGED SUCH THAT THE WNT9B IS EXUDED FROM THE STALK UB CELLS AND WNT11B FROM THE TIP UB CELLS
         # WNT-MPC cell activation and recruitment parameters
         activation_deats = sim_dict['activation_deats']
         self.activation_type = activation_deats[0]                                                              
@@ -89,8 +80,6 @@ class Simulation:
         self.iREC_idx  = torch.tensor([],dtype=torch.int, device=self.device)   # Indeces of iREC cells (used for the evolution of the iREC cells)
         self.iREC_timing = torch.tensor([],dtype=torch.int, device=self.device) # Timing of the iREC cells (used for the evolution of the iREC cells)
         self.REC_IC_ratio   = sim_dict['REC_IC_ratio']                  # Ratio of REC to IC cells when for recruitment of MPC (Might be deprecated) 
-        self.chemo_dist_deact  = sim_dict['chemo_dist_deact']           # Threshold for the number of only ABP cells a primed MPC cell can have as neighbours before it continues in its evolution
-        self.chemo_atr_threshold     = sim_dict['chemo_atr_threshold']  # Number of iREC cells recruited before recruitment changes to facilitate new recruits attaching to the bottom of the forming nephron    
         self.use_assimilation        = sim_dict['use_assimilation']     # Boolean for if assimilation should be used
 
         # 'Armpit' parameters 
@@ -242,53 +231,19 @@ class Simulation:
     def bound(self, x, affected_idx):
         affected_cells = x[affected_idx]
 
-        if self.bound_type == 'matrigel':
-            bound_dists = torch.sqrt(torch.sum((self.bound_loc - affected_cells)**2, dim=1))
-            max_dist    = torch.max(bound_dists)
-            v_add       = (1/2 * self.bound_str * bound_dists**2) / max_dist
-            v_add       = torch.nan_to_num(v_add, nan=0.0, posinf=0.0, neginf=0.0)
-            return torch.sum(v_add)
+        bound_dists = affected_cells - self.bound_loc
 
-        elif self.bound_type == 'sphere':
-            if self.two_sphere_bc:
-                bound1_dists= torch.sqrt(torch.sum((self.bound1_loc -  affected_cells)**2, dim=1))
-                bound2_dists= torch.sqrt(torch.sum((self.bound2_loc -  affected_cells)**2, dim=1))
-                v_add1      = torch.where(bound1_dists > self.bound1_radius, 1/2 * self.bound_str * (bound1_dists - self.bound1_radius)**2, 0.0)
-                v_add2      = torch.where(bound2_dists > self.bound2_radius, 1/2 * self.bound_str * (bound2_dists - self.bound2_radius)**2, 0.0)
-                v_add       = torch.min(v_add1, v_add2)
+        # if not self.augment_cube:
+        bound_dists = torch.abs(bound_dists)
+        bound_dists = torch.max(bound_dists - self.bound_ext, torch.zeros_like(bound_dists))
+        v_add       = (1/2 * self.bound_str * bound_dists**2)
+        
+        v_add       = torch.nan_to_num(v_add, nan=0.0, posinf=0.0, neginf=0.0)
+        v_add       = torch.sum(v_add)
+        upper_z_potential = torch.where( affected_cells[:,2] > (self.bound_loc[2]), 1/2 * self.bound_str * (affected_cells[:,2] - self.bound_loc[2])**2, 0.0)
+        upper_z_potential = torch.sum(upper_z_potential)
 
-            else:
-                bound1_dists= torch.sqrt(torch.sum((self.bound1_loc -  affected_cells)**2, dim=1))
-                v_add       = torch.where(bound1_dists > self.bound1_radius, 1/2 * self.bound_str * (bound1_dists - self.bound1_radius)**2, 0.0)
-            
-            v_add           = torch.nan_to_num(v_add, nan=0.0, posinf=0.0, neginf=0.0)
-
-            return v_add
-
-        elif self.bound_type == 'cube':
-            bound_dists = affected_cells - self.bound_loc
-
-            # if not self.augment_cube:
-            bound_dists = torch.abs(bound_dists)
-            bound_dists = torch.max(bound_dists - self.bound_ext, torch.zeros_like(bound_dists))
-            v_add       = (1/2 * self.bound_str * bound_dists**2)
-            
-            #Following is for implementing a ledge, but is not used 
-            #in the current version of the model
-            # else:
-
-            # above_ledge_mask = bound_dists[:,2] > - self.cube_ledge
-            # bound_dists = torch.abs(bound_dists)
-            # bound_dists[above_ledge_mask] = torch.max(bound_dists[above_ledge_mask] - self.bound_ext, torch.zeros_like(bound_dists[above_ledge_mask]))
-            # bound_dists[~above_ledge_mask] = torch.max(bound_dists[~above_ledge_mask] - self.ledge_ext, torch.zeros_like(bound_dists[~above_ledge_mask]))
-            # v_add       = (1/2 * self.bound_str * bound_dists**2)
-            
-            v_add       = torch.nan_to_num(v_add, nan=0.0, posinf=0.0, neginf=0.0)
-            v_add       = torch.sum(v_add)
-            upper_z_potential = torch.where( affected_cells[:,2] > (self.bound_loc[2]), 1/2 * self.bound_str * (affected_cells[:,2] - self.bound_loc[2])**2, 0.0)
-            upper_z_potential = torch.sum(upper_z_potential)
-
-            return v_add + upper_z_potential          
+        return v_add + upper_z_potential          
     
     # Potential for initially orienting the apical basal polarity of iREC cells when they initially form 
     # the renal vesicle 
@@ -459,47 +414,7 @@ class Simulation:
             mask2 = l_j[RECiREC_RECiREC_mask][:,0] > 0.0
             mask = torch.logical_or(mask1, mask2)
             add_arr = torch.where(mask[:,None], add_arr1, add_arr2)
-            # l_min_clone = l_min.clone()
             l_min[RECiREC_RECiREC_mask] += add_arr
-
-            # mask1 = ~torch.any(l_i[RECiREC_RECiREC_mask][:,1:], dim=1)
-            # mask2 = ~torch.any(l_j[RECiREC_RECiREC_mask][:,1:], dim=1)
-            # mask  = torch.logical_or(mask1, mask2)
-            # l_min[RECiREC_RECiREC_mask] = torch.where(mask[:,None], l_min_clone[RECiREC_RECiREC_mask], l_min[RECiREC_RECiREC_mask])
-
-            # Weakening the interaction between PCP polarized iREC/REC cells and non PCP polarized iREC/REC cells
-            # very slightly such that these subpopulations don't mix as much
-            # pcp_vals_i  = l_i[RECiREC_RECiREC_mask][:,3] > 0.0
-            # pcp_vals_j  = l_j[RECiREC_RECiREC_mask][:,3] > 0.0
-            # pcp_vals    = torch.logical_xor(pcp_vals_i, pcp_vals_j)
-            # l_min[RECiREC_RECiREC_mask] = torch.where(pcp_vals[:,None], l_min[RECiREC_RECiREC_mask] * self.l3_l1_adhesion_str, l_min_clone[RECiREC_RECiREC_mask])
-
-        # Setting interactions between non-polar cells and cells with some degree of activated polarity (full vesicle or star l3)
-        # so they don't interact as much. We want new recruits to skip the already l3 activated cells to integrate with newer recruits.
-        # if self.l3iREC_MPC_min_atr:
-
-        #     # THIS FACILITATES LOW ATTACHMENT TO FORMING VESICLES.  
-        #     # DONT THINK NECESSARY BUT KEEPING IT COMMENTED OUT FOR NOW
-        #     # if self.low_attach_ives:
-        #     #     mask1 = torch.logical_or(l_i[:,:,3] > 0.0, l_i[:,:,1] == 1.0)
-        #     #     mask2 = ~torch.any(l_j[:,:,1:], dim=2)
-        #     #     mask4 = ~torch.any(l_i[:,:,1:], dim=2)
-        #     #     mask5 = torch.logical_or(l_j[:,:,3] > 0.0, l_j[:,:,1] == 1.0)
-
-        #     mask1 = l_i[:,:,3] > 0.0
-        #     mask2 = ~torch.any(l_j[:,:,1:], dim=2)
-        #     mask3 = torch.logical_and(mask1, mask2)
-
-        #     mask4 = ~torch.any(l_i[:,:,1:], dim=2)
-        #     mask5 = l_j[:,:,3] > 0.0
-        #     mask6 = torch.logical_and(mask4, mask5)
-
-        #     mask = torch.logical_or(mask3, mask6)
-
-        #     # Setting interaction between l3 activated iREC and MPC to same as
-        #     # UEC and MPC. UEC is also l3 activated, so this makes sense in that way.
-        #     # Code also overwrites l_min[MPC_UEC_mask] = torch.tensor([self.UEC_l0, 0, 0, 0], dtype=self.dtype, device=self.device)
-        #     l_min[mask] = torch.tensor([self.UEC_l0, 0, 0, 0], device=self.device, dtype=self.dtype)
 
         # Setting the interaction between pUEC and l3 activated iREC and REC higher to facilitate attachment of the tube.
         mask = l_min[pUEC_RECiREC_mask][:,3] > 0.0 

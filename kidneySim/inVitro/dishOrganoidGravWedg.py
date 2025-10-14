@@ -145,10 +145,15 @@ class Simulation:
             grad    = torch.sum((gauss[:, :, None] * dx * d[:,:,None]), dim=1)
         return grad
     
-    def dish_bound(self, pos):
-        abs_z = torch.abs(pos[:,2])
-        v_add = torch.where(abs_z > self.dish_height/2, self.bound_str * (abs_z - self.dish_height/2)**2, 0.)
-        return v_add.sum()
+    # def dish_bound(self, pos):
+    #     z_pos
+    #     v_add = torch.where(z_pos < 0, self.bound_str * (z_pos - self.dish_height/2)**2, 0.)
+    #     return v_add.sum()
+    
+    def gravity(self, pos):
+        z_pos = pos[:,2]
+        grav = self.grav_str * z_pos
+        return grav.sum()
 
     def potential(self, x, p, q, p_mask, idx, d, tstep):
 

@@ -668,11 +668,12 @@ def run_simulation(sim_dict):
 
     save((p_mask_lst, x_lst, p_lst,  q_lst), name='data', output_folder=output_folder)
 
-def make_random_sphere(N, non_polar_frac , radius=35):
+def make_random_sphere(N, non_polar_frac , radius=35, center=np.array([0,0,0])):
     x = np.random.randn(N, 3)
     r = radius * np.random.rand(N)**(1/3.)
     x /= np.sqrt(np.sum(x**2, axis=1))[:, None]
     x *= r[:, None]
+    x += center
 
     p = np.random.randn(N, 3)
     p /= np.sqrt(np.sum(p**2, axis=1))[:,None]
@@ -685,6 +686,21 @@ def make_random_sphere(N, non_polar_frac , radius=35):
 
     sphere_data = (mask, x, p, q)
     return sphere_data
+
+# We want to make nested spheres where the inner sphere is polar and the outer sphere is non-polar
+def make_2_spheres(N, non_polar_frac, radius1, radius2,
+                    center1=np.array([0,0,0]), center2=np.array([0,0,0])):
+    
+    inner_sphere = make_random_sphere(int(N * (1-non_polar_frac)), 0, radius=radius1, center=center1)
+    outer_sphere = make_random_sphere(int(N * non_polar_frac), 1, radius=radius2, center=center2)
+
+    mask = np.concatenate((inner_sphere[0], outer_sphere[0]), axis=0)
+    x = np.concatenate((inner_sphere[1], outer_sphere[1]), axis=0)
+    p = np.concatenate((inner_sphere[2], outer_sphere[2]), axis=0)
+    q = np.concatenate((inner_sphere[3], outer_sphere[3]), axis=0)
+
+    nested_spheres_data = (mask, x, p, q)
+    return nested_spheres_data
 
 def make_random_cylinder(N, non_polar_frac, height, radius=35):
     phi = np.random.uniform(0, 2 * np.pi, N)
@@ -705,60 +721,3 @@ def make_random_cylinder(N, non_polar_frac, height, radius=35):
 
     cylinder_data = (mask, pos, p, q)
     return cylinder_data
-
-if __name__ == '__main__':
-
-    stroma_noise  = 0.2
-    NPC_noise     = 0.05
-    ml0           = 0.3
-    seed          = 2
-    st            = 1
-
-    N = 6000
-    NPC_frac = 0.3
-
-    cub_root = 2 * N**(1/3)
-
-    # Note that this dictionary contains multiple parameters not reported in the final report,
-    # as they were not pertinent for the final results.
-
-    sim_dict = {
-        'output_folder'     : "organoid_output",
-        'data'              : (make_random_sphere ,[N, (1.0-NPC_frac), cub_root]),
-        'dt'                : 0.2,
-        'NPC_eta'           : NPC_noise,
-        'stroma_eta'        : stroma_noise,
-        'yield_steps'       : 1000,
-        'yield_every'       : 50,
-        'lambdas'           : [[ml0,0,0,0],
-                                [ml0,0,0,0],
-                                [0,1.,0,0],
-                                [0,0.8,0.17,0.03]],
-        'pre_lambdas'       : [ml0, ml0, 1, 1],
-        'crit_ves_size'     : 100,
-        "gamma"             : 0.0,
-        "warmup_dur"        : 3_000,
-        "pre_polar_dur"     : 7200,
-        'min_ves_time'      : 1_000,
-        "seethru"           : st,
-        "vesicle_alpha"     : 0.5,
-        "tube_alpha"        : 0.33,
-        'polar_prolif_rate' : 0.00004,
-        'max_cells'         : 20_000,
-        'prolif_delay'      : 0,
-        'abs_s2s3'          : True,
-        'tube_wall_str'     : ml0,
-        'schausers_wall_mask'   : True,
-        'wall_mask_clusters': True,
-        'new_tube_wall'     : False,
-        'init_k'            : 100,
-        'random_seed'       : seed,
-        'device'            : 'cuda',
-        'dtype'             : torch.float,
-        'notes'             : f'Running organoid model',
-        'avg_q'             : False,
-        'polar_initialization'  : True,
-        'verbose'           : True,
-        }
-
-    run_simulation(sim_dict=sim_dict)
